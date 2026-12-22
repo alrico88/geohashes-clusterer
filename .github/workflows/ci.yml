@@ -42,3 +42,13 @@ jobs:
 
       - name: Build (ESM + CJS)
         run: bun run build
+
+      - name: Verify package exports (publint & attw)
+        run: |
+          bunx publint
+          bunx @arethetypeswrong/cli --pack .
+
+      - name: Smoke test built ESM and CJS outputs
+        run: |
+          node --input-type=module -e "import { clusterGeohashesAsGeoJSON } from './dist/index.mjs'; const fc = clusterGeohashesAsGeoJSON([{ g: 'ezjmgtxj', v: 2 }, { g: 'ezjmgtxm', v: 2 }], 'g', 'v', [{ start: 1, end: 5 }]); if (fc.features.length !== 1) throw new Error('ESM smoke test failed');"
+          node -e "const { clusterGeohashesAsGeoJSON } = require('./dist/index.cjs'); const fc = clusterGeohashesAsGeoJSON([{ g: 'ezjmgtxj', v: 2 }, { g: 'u4pruydq', v: 2 }], 'g', 'v', [{ start: 1, end: 5 }]); if (fc.features.length !== 1) throw new Error('CJS smoke test failed');"

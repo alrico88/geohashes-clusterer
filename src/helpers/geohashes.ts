@@ -66,11 +66,11 @@ export function convertGeohashListToPolygonFeature(
     return convertGeohashToPolygonFeature(geohashList[0].geohash, { cluster });
   }
 
-  const [first, ...rest] = geohashList.map(
+  const polygons = geohashList.map(
     ({ geohash }) => geohashToPolygonGeometry(geohash).coordinates as ClippingPolygon
   );
 
-  const unioned = polygonClipping.union(first, ...rest);
+  const unioned = polygonClipping.union(polygons);
 
   return unioned.length === 1
     ? polygon(unioned[0], { cluster })

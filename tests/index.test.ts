@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import polygonClipping from 'polygon-clipping';
 import {
   assignClusterToGeohashes,
   Bucket,
@@ -75,6 +76,35 @@ describe('assignClusterToGeohashes', () => {
     expect(assignClusterToGeohashes([], 'geohash', 'value', buckets)).toStrictEqual([]);
     expect(assignClusterToGeohashes(testData, 'geohash', 'value', [])).toStrictEqual([]);
   });
+
+  test('assigns to the first matching bucket when buckets overlap', () => {
+    const overlapping: Buckets = [
+      { start: 0, end: 10 },
+      { start: 5, end: 15 },
+    ];
+    const result = assignClusterToGeohashes(
+      [{ geohash: testHash, value: 7 }],
+      'geohash',
+      'value',
+      overlapping
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0].cluster).toBe('0-10');
+  });
+
+  test('rejects swapped geohash and value property keys at the type level', () => {
+    const checkTypes = () => {
+      // @ts-expect-error valueProp is a number key, not a string key
+      assignClusterToGeohashes(testData, 'value', 'geohash', buckets);
+      // @ts-expect-error valueProp is a number key, not a string key
+      clusterGeohashesByValue(testData, 'value', 'geohash', buckets);
+      // @ts-expect-error valueProp is a number key, not a string key
+      clusterGeohashesAsGeoJSON(testData, 'value', 'geohash', buckets);
+    };
+
+    expect(typeof checkTypes).toBe('function');
+  });
 });
 
 describe('clusterGeohashesByValue', () => {
@@ -125,6 +155,40 @@ describe('clusterGeohashesAsGeoJSON', () => {
     const fc = clusterGeohashesAsGeoJSON([], 'geohash', 'value', buckets);
 
     expect(fc).toStrictEqual({ type: 'FeatureCollection', features: [] });
+  });
+
+  test('preserves holes when surrounding geohashes enclose an excluded centre', () => {
+    const ringData = neighbours.map((geohash) => ({ geohash, value: 2 }));
+    const fc = clusterGeohashesAsGeoJSON(ringData, 'geohash', 'value', buckets);
+
+    expect(fc.features).toHaveLength(1);
+    expect(fc.features[0].geometry.type).toBe('Polygon');
+    if (fc.features[0].geometry.type === 'Polygon') {
+      expect(fc.features[0].geometry.coordinates).toHaveLength(2);
+    }
+  });
+
+  test('merges duplicate geohashes into a single Polygon', () => {
+    const duplicates = [
+      { geohash: testHash, value: 2 },
+      { geohash: testHash, value: 2 },
+    ];
+    const fc = clusterGeohashesAsGeoJSON(duplicates, 'geohash', 'value', buckets);
+
+    expect(fc.features).toHaveLength(1);
+    expect(fc.features[0].geometry.type).toBe('Polygon');
+  });
+
+  test('passes a single MultiPolygon argument to polygon-clipping union without argument spreading', () => {
+    const spy = vi.spyOn(polygonClipping, 'union');
+    try {
+      clusterGeohashesAsGeoJSON(testData.slice(0, 3), 'geohash', 'value', buckets);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]).toHaveLength(1);
+      expect(spy.mock.calls[0][0]).toHaveLength(3);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

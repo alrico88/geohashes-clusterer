@@ -19,13 +19,17 @@ export type Buckets = readonly BucketRange[];
 
 export type ClusterObj = Record<string, ClusteredGeohashItem[]>;
 
+export type KeysOfType<T, V> = {
+  [K in keyof T & string]: T[K] extends V ? K : never;
+}[keyof T & string];
+
 /**
  * Assigns a cluster to each geohash based on the provided buckets (`start <= value < end`).
  */
 export function assignClusterToGeohashes<T extends object>(
   data: readonly T[],
-  geohashProp: keyof T & string,
-  valueProp: keyof T & string,
+  geohashProp: KeysOfType<T, string>,
+  valueProp: KeysOfType<T, number>,
   bucketsArray: Buckets
 ): ClusteredGeohashItem[] {
   const parsedData = data.map(
@@ -53,8 +57,8 @@ export function assignClusterToGeohashes<T extends object>(
  */
 export function clusterGeohashesByValue<T extends object>(
   data: readonly T[],
-  geohashProp: keyof T & string,
-  valueProp: keyof T & string,
+  geohashProp: KeysOfType<T, string>,
+  valueProp: KeysOfType<T, number>,
   bucketsArray: Buckets
 ): ClusterObj {
   const assigned = assignClusterToGeohashes(data, geohashProp, valueProp, bucketsArray);
@@ -73,8 +77,8 @@ export function clusterGeohashesByValue<T extends object>(
  */
 export function clusterGeohashesAsGeoJSON<T extends object>(
   data: readonly T[],
-  geohashProp: keyof T & string,
-  valueProp: keyof T & string,
+  geohashProp: KeysOfType<T, string>,
+  valueProp: KeysOfType<T, number>,
   buckets: Buckets
 ): FeatureCollection<Polygon | MultiPolygon> {
   const bucketedData = clusterGeohashesByValue(data, geohashProp, valueProp, buckets);
