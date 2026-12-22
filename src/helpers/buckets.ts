@@ -5,9 +5,8 @@ export class Bucket {
 
   /**
    * Creates an instance of Bucket.
-   * @param  {number} start Starting value for the bucket. The bucket will contain values equal or greater than this
-   * @param  {number} end Ending value for the bucket. The bucket will contain values smaller than this
-   * @memberof Bucket
+   * @param start Starting value for the bucket (inclusive)
+   * @param end Ending value for the bucket (exclusive)
    */
   public constructor(start: number, end: number) {
     this.start = start;
@@ -16,12 +15,9 @@ export class Bucket {
   }
 
   /**
-   * Checks if value is in bucket
-   * @param  {number} n Value to check
-   * @return {boolean} Whether the value is in the bucket
-   * @memberof Bucket
+   * Checks if a value falls within this bucket (`start <= n < end`).
    */
-  isInBucket(n: number): boolean {
+  public isInBucket(n: number): boolean {
     return n >= this.start && n < this.end;
   }
 }

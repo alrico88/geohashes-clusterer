@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build, check, and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Check (lint, format, typecheck)
+        run: bun run check
+
+      - name: Run tests with coverage
+        run: bun run coverage
+
+      - name: Build (ESM + CJS)
+        run: bun run build
+
+      - name: Verify package exports (publint & attw)
+        run: |
+          bunx publint
+          bunx @arethetypeswrong/cli --pack .
+
+      - name: Smoke test built ESM and CJS outputs
+        run: |
+          node --input-type=module -e "import { clusterGeohashesAsGeoJSON } from './dist/index.mjs'; const fc = clusterGeohashesAsGeoJSON([{ g: 'ezjmgtxj', v: 2 }, { g: 'ezjmgtxm', v: 2 }], 'g', 'v', [{ start: 1, end: 5 }]); if (fc.features.length !== 1) throw new Error('ESM smoke test failed');"
+          node -e "const { clusterGeohashesAsGeoJSON } = require('./dist/index.cjs'); const fc = clusterGeohashesAsGeoJSON([{ g: 'ezjmgtxj', v: 2 }, { g: 'u4pruydq', v: 2 }], 'g', 'v', [{ start: 1, end: 5 }]); if (fc.features.length !== 1) throw new Error('CJS smoke test failed');"
