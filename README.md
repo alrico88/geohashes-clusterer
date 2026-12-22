@@ -1,84 +1,78 @@
 # geohashes-clusterer
 
-## Table of contents
+Helper functions to cluster geohashes by numeric value buckets and merge each cluster into GeoJSON `Polygon` / `MultiPolygon` features.
+
+## Installation
+
+```bash
+npm i geohashes-clusterer
+```
+
+Supports both ESM and CommonJS. Requires Node.js `>=22`.
+
+## Usage
+
+### ESM
+
+```ts
+import {
+  assignClusterToGeohashes,
+  clusterGeohashesByValue,
+  clusterGeohashesAsGeoJSON,
+} from 'geohashes-clusterer';
+
+const data = [
+  { geohash: 'ezjmgtxj', value: 2 },
+  { geohash: 'ezjmgtxm', value: 5 },
+  { geohash: 'ezjmgtxq', value: 12 },
+];
+
+const buckets = [
+  { start: 1, end: 5 },
+  { start: 5, end: 20 },
+];
+
+const assigned = assignClusterToGeohashes(data, 'geohash', 'value', buckets);
+const grouped = clusterGeohashesByValue(data, 'geohash', 'value', buckets);
+const geojson = clusterGeohashesAsGeoJSON(data, 'geohash', 'value', buckets);
+```
+
+### CommonJS
+
+```js
+const { clusterGeohashesAsGeoJSON } = require('geohashes-clusterer');
+
+const geojson = clusterGeohashesAsGeoJSON([{ geohash: 'ezjmgtxj', value: 2 }], 'geohash', 'value', [
+  { start: 1, end: 5 },
+]);
+```
+
+## API
+
+### Types & Classes
+
+- `BucketRange`: `{ start: number; end: number }`
+- `Buckets`: `readonly BucketRange[]`
+- `ClusterObj`: `Record<string, ClusteredGeohashItem[]>`
+- `Bucket`: Represents a half-open range `[start, end)` with tag `${start}-${end}` and `isInBucket(n)`.
+- `GeohashItem`: Holds `geohash`, `value`, and its 8 `neighbours`.
+- `ClusteredGeohashItem`: Extends `GeohashItem` with `cluster: string`.
 
 ### Functions
 
-- [assignClusterToGeohashes](README.md#assignclustertogeohashes)
-- [clusterGeohashesAsGeoJSON](README.md#clustergeohashesasgeojson)
-- [clusterGeohashesByValue](README.md#clustergeohashesbyvalue)
+- `assignClusterToGeohashes(data, geohashProp, valueProp, buckets)`: Assigns each item to the first matching bucket where `start <= value < end`. Items outside all buckets are omitted. Returns `ClusteredGeohashItem[]`.
+- `clusterGeohashesByValue(data, geohashProp, valueProp, buckets)`: Groups the assigned `ClusteredGeohashItem`s into an object keyed by cluster tag (`"${start}-${end}"`).
+- `clusterGeohashesAsGeoJSON(data, geohashProp, valueProp, buckets)`: Converts each cluster into a unified GeoJSON `Feature<Polygon | MultiPolygon>` with `{ cluster }` in `properties`, wrapped in a `FeatureCollection`.
 
-## Functions
+## Development
 
-### assignClusterToGeohashes
+```bash
+bun install
+bun run check
+bun run coverage
+bun run build
+```
 
-▸ **assignClusterToGeohashes**(`data`: _any_[], `geohashProp`: _string_, `valueProp`: _string_, `bucketsArray`: Buckets): ClusteredGeohashItem[]
+## License
 
-Assigns a cluster to each geohash based on provided buckets
-
-**`export`**
-
-#### Parameters:
-
-| Name           | Type     | Description                                                                                                                                     |
-| :------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data`         | _any_[]  | The input data, it can have any props, but only 2 will be used                                                                                  |
-| `geohashProp`  | _string_ | The prop holding the geohash string                                                                                                             |
-| `valueProp`    | _string_ | The prop holding the value (number)                                                                                                             |
-| `bucketsArray` | Buckets  | The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max |
-
-**Returns:** ClusteredGeohashItem[]
-
-The geohash list with an assigned bucket
-
-Defined in: index.ts:25
-
----
-
-### clusterGeohashesAsGeoJSON
-
-▸ **clusterGeohashesAsGeoJSON**(`data`: _any_[], `geohashProp`: _string_, `valueProp`: _string_, `buckets`: Buckets): _FeatureCollection_<Polygon \| MultiPolygon\>
-
-Creates a GeoJSON FeatureCollection with the clusters as Features
-
-**`export`**
-
-#### Parameters:
-
-| Name          | Type     | Description                                                                                                                                     |
-| :------------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data`        | _any_[]  | The input data, it can have any props, but only 2 will be used                                                                                  |
-| `geohashProp` | _string_ | The prop holding the geohash string                                                                                                             |
-| `valueProp`   | _string_ | The prop holding the value (number)                                                                                                             |
-| `buckets`     | Buckets  | The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max |
-
-**Returns:** _FeatureCollection_<Polygon \| MultiPolygon\>
-
-The resulting FeatureCollection. Each Feature has the cluster name in its properties
-
-Defined in: index.ts:65
-
----
-
-### clusterGeohashesByValue
-
-▸ **clusterGeohashesByValue**(`data`: _any_[], `geohashProp`: _string_, `valueProp`: _string_, `bucketsArray`: Buckets): ClusterObj
-
-Clusters geohashes into an object, with the cluster tag as prop and the arrays of clustered geohashes as value
-
-**`export`**
-
-#### Parameters:
-
-| Name           | Type     | Description                                                                                                                                     |
-| :------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data`         | _any_[]  | The input data, it can have any props, but only 2 will be used                                                                                  |
-| `geohashProp`  | _string_ | The prop holding the geohash string                                                                                                             |
-| `valueProp`    | _string_ | The prop holding the value (number)                                                                                                             |
-| `bucketsArray` | Buckets  | The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max |
-
-**Returns:** ClusterObj
-
-The object holding the clusters and its members
-
-Defined in: index.ts:50
+MIT

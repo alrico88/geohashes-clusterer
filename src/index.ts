@@ -1,71 +1,92 @@
-import {Bucket} from './helpers/buckets';
-import {ClusteredGeohashItem, convertGeohashListToPolygonFeature, GeohashItem} from './helpers/geohashes';
-import {Feature} from 'geojson';
-import {FeatureCollection, featureCollection, MultiPolygon, Polygon} from '@turf/helpers';
-import {groupBy} from 'lodash';
+import { featureCollection } from '@turf/helpers';
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
+import { Bucket } from './helpers/buckets.ts';
+import {
+  ClusteredGeohashItem,
+  convertGeohashListToPolygonFeature,
+  GeohashItem,
+} from './helpers/geohashes.ts';
 
-type Buckets = {
+export { Bucket } from './helpers/buckets.ts';
+export { ClusteredGeohashItem, GeohashItem } from './helpers/geohashes.ts';
+
+export interface BucketRange {
   start: number;
   end: number;
-}[];
-
-interface ClusterObj {
-  [clusterTag: string]: ClusteredGeohashItem[];
 }
 
+export type Buckets = readonly BucketRange[];
+
+export type ClusterObj = Record<string, ClusteredGeohashItem[]>;
+
 /**
- * Assigns a cluster to each geohash based on provided buckets
- * @export
- * @param  {any[]} data The input data, it can have any props, but only 2 will be used
- * @param  {string} geohashProp The prop holding the geohash string
- * @param  {string} valueProp The prop holding the value (number)
- * @param  {Buckets} bucketsArray The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max
- * @return {ClusteredGeohashItem[]} The geohash list with an assigned bucket
+ * Assigns a cluster to each geohash based on the provided buckets (`start <= value < end`).
  */
-export function assignClusterToGeohashes(data: any[], geohashProp: string, valueProp: string, bucketsArray: Buckets): ClusteredGeohashItem[] {
-  const parsedData: GeohashItem[] = data.map((item) => new GeohashItem(item[geohashProp], item[valueProp]));
+export function assignClusterToGeohashes<T extends object>(
+  data: readonly T[],
+  geohashProp: keyof T & string,
+  valueProp: keyof T & string,
+  bucketsArray: Buckets
+): ClusteredGeohashItem[] {
+  const parsedData = data.map(
+    (item) => new GeohashItem(item[geohashProp] as string, item[valueProp] as number)
+  );
 
-  const buckets: Bucket[] = bucketsArray.map(({start, end}) => new Bucket(start, end));
+  const buckets = bucketsArray.map(({ start, end }) => new Bucket(start, end));
 
-  return parsedData.reduce((agg: ClusteredGeohashItem[], item) => {
+  const clustered: ClusteredGeohashItem[] = [];
+
+  for (const item of parsedData) {
     for (const bucket of buckets) {
       if (bucket.isInBucket(item.value)) {
-        agg.push(new ClusteredGeohashItem(item, bucket.tag));
+        clustered.push(new ClusteredGeohashItem(item, bucket.tag));
         break;
       }
     }
-    return agg;
-  }, []);
+  }
+
+  return clustered;
 }
 
 /**
- * Clusters geohashes into an object, with the cluster tag as prop and the arrays of clustered geohashes as value
- * @export
- * @param  {any[]} data The input data, it can have any props, but only 2 will be used
- * @param  {string} geohashProp The prop holding the geohash string
- * @param  {string} valueProp The prop holding the value (number)
- * @param  {Buckets} bucketsArray The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max
- * @return {ClusterObj} The object holding the clusters and its members
+ * Clusters geohashes into an object keyed by cluster tag.
  */
-export function clusterGeohashesByValue(data: any[], geohashProp: string, valueProp: string, bucketsArray: Buckets): ClusterObj {
+export function clusterGeohashesByValue<T extends object>(
+  data: readonly T[],
+  geohashProp: keyof T & string,
+  valueProp: keyof T & string,
+  bucketsArray: Buckets
+): ClusterObj {
   const assigned = assignClusterToGeohashes(data, geohashProp, valueProp, bucketsArray);
 
-  return groupBy(assigned, (d) => d.cluster);
+  const grouped: ClusterObj = {};
+
+  for (const item of assigned) {
+    (grouped[item.cluster] ??= []).push(item);
+  }
+
+  return grouped;
 }
 
 /**
- * Creates a GeoJSON FeatureCollection with the clusters as Features
- * @export
- * @param  {any[]} data The input data, it can have any props, but only 2 will be used
- * @param  {string} geohashProp The prop holding the geohash string
- * @param  {string} valueProp The prop holding the value (number)
- * @param  {Buckets} buckets The buckets array expressing min and max. Will check if geohash value is greater or equal than the bucket start, or smaller than the bucket max
- * @return {(FeatureCollection<Polygon | MultiPolygon>)} The resulting FeatureCollection. Each Feature has the cluster name in its properties
+ * Creates a GeoJSON FeatureCollection with each cluster merged into a Polygon or MultiPolygon Feature.
  */
-export function clusterGeohashesAsGeoJSON(data: any[], geohashProp: string, valueProp: string, buckets: Buckets): FeatureCollection<Polygon | MultiPolygon> {
+export function clusterGeohashesAsGeoJSON<T extends object>(
+  data: readonly T[],
+  geohashProp: keyof T & string,
+  valueProp: keyof T & string,
+  buckets: Buckets
+): FeatureCollection<Polygon | MultiPolygon> {
   const bucketedData = clusterGeohashesByValue(data, geohashProp, valueProp, buckets);
 
-  const features: Feature<Polygon | MultiPolygon>[] = Object.values(bucketedData).map((geohashes) => convertGeohashListToPolygonFeature(geohashes) as Feature<Polygon | MultiPolygon>);
+  const features: Feature<Polygon | MultiPolygon>[] = [];
 
-  return featureCollection(features) as FeatureCollection<Polygon | MultiPolygon>;
+  for (const geohashes of Object.values(bucketedData)) {
+    const feature = convertGeohashListToPolygonFeature(geohashes);
+    if (feature) {
+      features.push(feature);
+    }
+  }
+
+  return featureCollection(features);
 }
